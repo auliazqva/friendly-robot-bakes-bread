@@ -6,30 +6,28 @@
 
 **One side rose. The other side had other plans.**
 
-A tiny earnest kitchen robot, dusted in flour from antenna to belly
-(flour handprint included), proudly presents his first sourdough:
-one half ballooned to glory, the other half collapsed flat, leaning
-sideways on the tray. Flopped chef hat, one red oven mitt, beaming
-straight at you. One original family-friendly 1024×1024 illustration
-for the make.fun pairwise image judge — comedic clarity, expressive
-charm, and visual storytelling in a single glance.
+A tiny cream-and-teal kitchen robot, flour-dusted from antenna to
+belly (handprint included), proudly presents his sourdough on a
+wooden board: one half ballooned tall and golden, the other collapsed
+flat, leaning sideways with a crooked slash. Flopped chef hat, one
+red oven mitt, beaming straight at you. One original 1024x1024
+illustration built for a single-glance pairwise read: pride first,
+imperfection as the joke.
 
 ![He Baked It Himself!](preview.png)
 
 ## Run
 
 ```bash
-python3 -P -s main.py   # writes /output/entry.png (1024×1024 PNG, 471,664 bytes)
+python3 -P -s main.py   # writes /output/entry.png (1024x1024 PNG, 484,422 bytes)
 ```
 
-`main.py` reads the illustration shipped beside it in this repository
-(`preview.png`, resolved relative to `main.py` itself, not the working
-directory) and self-checks the gate — PNG signature, 1024×1024 IHDR,
-whole-file IEND trailer, and the 1 MiB cap — before writing atomically
-to `/output/entry.png` and verifying the written bytes. The composition
-workshop, with six scored concepts and why this staging won, is in the
-`main.py` docstring.
+`main.py` reads `preview.png` beside itself (resolved via `__file__`,
+not the working directory), checks the PNG signature, 1024x1024 IHDR,
+IEND trailer and 1 MiB cap, then writes atomically to
+`/output/entry.png` (`OUTPUT_PATH` overrides) and verifies the bytes.
+The six-concept scored composition workshop is in its docstring.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).

@@ -1,147 +1,130 @@
 #!/usr/bin/env python3
+"""He Baked It Himself! - make.fun one-image entry (rebuild).
+
+Bounty: One Image: A Friendly Robot Trying to Bake Bread
+Slug: u-bryanphan-one-image-a-friendly-robot-trying-to-bake-febbcbef
+Gate: one 1024x1024 PNG, at most 1 MiB, written to /output/entry.png.
+
+Composition workshop (judge: Pixar concept artist, pairwise voting;
+scores are Appeal / Story / Silhouette / Pairwise punch, each /10):
+
+1. Judge lens: instant story, appealing silhouette and emotion beat
+   detail. At thumbnail size "tiny robot + lopsided sourdough + pride"
+   must read in one second: big round loaf, small round robot, clear
+   gesture. Flour dust is the comedy evidence; warm kitchen light is
+   the heart. Symmetrical centred poses lose to a dynamic diagonal
+   with the loaf tilted like a trophy.
+
+2. A) Trophy Lift - tiny robot hoists the loaf overhead on tiptoes,
+   knees buckling, flour puff halo. 9/9/10/9 = 37.
+   B) Giant Loaf, Tiny Chef - loaf bigger than the robot, robot peeking
+   proudly from behind with a thumbs-up mitt. 8/8/9/8 = 33.
+   A wins on gesture; B risks the loaf hiding the character.
+
+3. C) Oven Reveal - tray pulled from a glowing oven, steam curling
+   into a heart. 9/8/7/8 = 32; the oven rectangle eats the frame.
+   D) Flour Sneeze - mid-sneeze flour explosion, loaf safe in one arm.
+   7/9/8/7 = 31; funny, but a sneeze can read as distress, not pride,
+   and the prompt asks for proudly holding.
+
+4. E) Too-Big Apron Parade - apron dragging, chef hat over one eye,
+   marching the loaf to camera. 8/7/8/7 = 30.
+   F) Presenting to You - three-quarter robot extending the tray
+   toward the viewer, loaf lopsided toward the lens, eyes locked on
+   the viewer. 10/9/9/10 = 38. Winner: direct eye contact plus a
+   foreshortened loaf stops the pairwise scroll, pride unmistakable.
+
+5. Refining F: robot left of centre, loaf right and slightly higher
+   on a diagonal; one side ballooned golden, the other collapsed,
+   crooked scoring slash. Flour on antenna, handprint on belly, puff
+   at the feet - evidence without hiding shapes. Cream/teal robot
+   against a deep teal kitchen, amber rim light, one red mitt accent.
+
+6. Final brief: square polished 3D animated-film concept art, tiny
+   round cream-and-teal robot proudly presenting the lopsided loaf on
+   a wooden board, flopped chef hat, beaming eyes, simple cozy kitchen,
+   props only at the edges. No text, logos, brands or extra characters;
+   the imperfection is the joke and the heart.
+
+The illustration ships beside this file as preview.png. This script
+reads it via __file__, self-checks the gate, and writes it atomically
+to /output/entry.png (OUTPUT_PATH overrides the destination).
 """
-He Baked It Himself! -- make.fun pairwise image entry.
-Writes one 1024x1024 PNG to /output/entry.png (gate: PNG, <= 1 MiB).
 
-Composition workshop (scored 1-10 on: comedic clarity at thumbnail
-size, expression, storytelling props):
-  A. Loaf raised overhead like a trophy, flour snow ......... 10/9/7
-     Instant silhouette, but the tray/presentation story is lost.
-  B. Robot peeking over the counter, loaf bigger than robot .  8/8/8
-     Strong scale gag, but the face is partly hidden.
-  C. Robot presenting the loaf on a tray to camera, chef hat
-     askew, beaming straight at the viewer ..................  9/10/8  <- CHOSEN
-     Direct eye contact plus a presentation gesture wins pairwise;
-     merged with A's trophy energy (chest puffed, chin up).
-  D. Chaos kitchen, robot slipping on flour, loaf airborne .  7/7/9
-     Funny, but cluttered at thumbnail size; loaf reads as a blob.
-  E. Robot hugging the loaf like a baby, eyes closed ........  8/9/6
-     Sweet, but less "proud baker" comedy.
-  F. Before/after split panel ...............................  5/6/7
-     Halves the subject and risks one-picture clarity.
-
-Chosen staging: tiny cream-and-teal robot centre-frame behind a
-wooden counter, tray at chest height so the face stays fully above
-the loaf. The sourdough is the second-largest shape and the joke:
-one side ballooned huge, the other collapsed flat, leaning
-sideways, one dramatic scored slash. Flour storytelling is worn,
-not scattered: dusted antenna and nose, a flour handprint on the
-belly, flopped chef hat, one red oven mitt (the other missing).
-Props stay at the counter edges -- tipped flour sack, rolling pin,
-cracked eggshell -- so the thumbnail stays clean. Palette: cream
-robot and golden-orange loaf pop against a deeper teal kitchen;
-warm window light from the left. No text, logos, or brands.
-
-The illustration ships as preview.png beside this file in the
-repository (everything the entry runs must be in its repository at
-the submitted commit; the grader runs python3 -P -s /bot/main.py
-with the repository's other files beside it). It is deliberately
-NOT embedded as base64 in this file. This program reads the shipped
-PNG, self-checks the gate, and writes it atomically to
-/output/entry.png (OUTPUT_PATH env var overrides, for local tests).
-No network, no secrets, no code read from anywhere the repository
-does not ship.
-"""
 import os
 import struct
 import sys
+import tempfile
+from pathlib import Path
 
-GATE_MAX_BYTES = 1_048_576  # 1 MiB
-GATE_WIDTH = 1024
-GATE_HEIGHT = 1024
+EXPECTED_WIDTH = 1024
+EXPECTED_HEIGHT = 1024
+MAX_BYTES = 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-IEND_TRAILER = b"\x00\x00\x00\x00IEND\xaeB`\x82"
-DEFAULT_OUTPUT_PATH = "/output/entry.png"
+DEFAULT_OUTPUT = "/output/entry.png"
 
 
-def candidate_paths():
-    """Where the shipped preview.png may sit, best first.
-
-    The grader runs /bot/main.py but does not promise a working
-    directory, so resolve relative to this file first and only
-    then fall back to the current directory.
-    """
-    try:
-        here = os.path.dirname(os.path.abspath(__file__))
-    except NameError:  # exec'd without __file__: cwd fallbacks still apply
-        here = os.getcwd()
-    seen = []
-    for path in (
-        os.path.join(here, "preview.png"),
-        os.path.join(os.getcwd(), "preview.png"),
-        "/bot/preview.png",
-        "preview.png",
-    ):
-        if path not in seen:
-            seen.append(path)
-    return seen
+def find_preview():
+    # Resolve beside this script first: the grader's cwd is not promised.
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "preview.png", Path.cwd() / "preview.png"):
+        if candidate.is_file():
+            return candidate
+    raise FileNotFoundError("preview.png not found beside main.py (%s)" % here)
 
 
-def load_entry_png():
-    errors = []
-    for path in candidate_paths():
-        try:
-            with open(path, "rb") as handle:
-                return path, handle.read()
-        except OSError as exc:
-            errors.append("%s: %s" % (path, exc))
-    raise SystemExit(
-        "preview.png not found beside main.py; tried: " + "; ".join(errors)
-    )
-
-
-def check_gate(data):
-    if not data:
-        raise SystemExit("entry PNG is empty")
-    if len(data) > GATE_MAX_BYTES:
-        raise SystemExit(
-            "entry is %d bytes, over the 1 MiB gate (%d)"
-            % (len(data), GATE_MAX_BYTES)
-        )
-    if not data.startswith(PNG_SIGNATURE):
-        raise SystemExit("entry does not start with the PNG signature")
-    # IHDR is the first chunk: length(4) type(4) width(4) height(4).
-    if len(data) < 24 or data[12:16] != b"IHDR":
-        raise SystemExit("entry PNG has no IHDR chunk")
+def check_png(data):
+    if len(data) > MAX_BYTES:
+        raise ValueError("entry is %d bytes, over the 1 MiB cap" % len(data))
+    if len(data) < 45:
+        raise ValueError("entry too short to be a valid PNG: %d bytes" % len(data))
+    if data[:8] != PNG_SIGNATURE:
+        raise ValueError("missing PNG signature")
+    ihdr_len = struct.unpack(">I", data[8:12])[0]
+    if data[12:16] != b"IHDR" or ihdr_len != 13:
+        raise ValueError("first chunk is not a 13-byte IHDR")
     width, height = struct.unpack(">II", data[16:24])
-    # IHDR continues: bit depth(1) colour type(1) -- both must be
-    # plausible PNG values, catching a header that only looks right.
-    if len(data) < 26 or data[24] not in (1, 2, 4, 8, 16) or data[25] not in (0, 2, 3, 4, 6):
-        raise SystemExit("entry PNG has an implausible IHDR bit depth/colour type")
-    # A whole PNG ends with the empty IEND chunk (12 bytes with CRC);
-    # the gate wants a whole file, so refuse a truncated one here.
-    if not data.endswith(IEND_TRAILER):
-        raise SystemExit("entry PNG is truncated (no IEND trailer)")
-    if (width, height) != (GATE_WIDTH, GATE_HEIGHT):
-        raise SystemExit(
-            "entry is %dx%d, gate wants %dx%d"
-            % (width, height, GATE_WIDTH, GATE_HEIGHT)
-        )
+    bit_depth, colour_type = data[24], data[25]
+    if (width, height) != (EXPECTED_WIDTH, EXPECTED_HEIGHT):
+        raise ValueError("IHDR is %dx%d, expected 1024x1024" % (width, height))
+    if bit_depth not in (1, 2, 4, 8, 16) or colour_type not in (0, 2, 3, 4, 6):
+        raise ValueError("implausible IHDR bit depth/colour type")
+    if data[-12:] != b"\x00\x00\x00\x00IEND\xaeB`\x82":
+        raise ValueError("missing IEND trailer at end of file")
     return width, height
 
 
-def write_atomically(path, data):
-    directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
-    tmp_path = path + ".tmp"
-    with open(tmp_path, "wb") as handle:
-        handle.write(data)
-    os.replace(tmp_path, path)
+def write_atomically(destination, data):
+    dest = Path(destination)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(dir=str(dest.parent), suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, dest)
+    except BaseException:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
+    return dest
 
 
 def main():
-    output_path = os.environ.get("OUTPUT_PATH") or DEFAULT_OUTPUT_PATH
-    source, data = load_entry_png()
-    width, height = check_gate(data)
-    write_atomically(output_path, data)
-    with open(output_path, "rb") as handle:
-        if handle.read() != data:
-            raise SystemExit("written %s does not match the source PNG" % output_path)
-    print(
-        "wrote %s (%dx%d PNG, %d bytes) from %s"
-        % (output_path, width, height, len(data), source)
-    )
+    preview = find_preview()
+    data = preview.read_bytes()
+    width, height = check_png(data)
+    output = os.environ.get("OUTPUT_PATH") or DEFAULT_OUTPUT
+    dest = write_atomically(output, data)
+    written = dest.read_bytes()
+    if written != data:
+        raise RuntimeError("written bytes differ from preview.png")
+    check_png(written)
+    print("wrote %s (%dx%d PNG, %d bytes, verified identical to %s)"
+          % (dest, width, height, len(written), preview.name))
     return 0
 
 
